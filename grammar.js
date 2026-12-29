@@ -13,7 +13,7 @@ const PREC = {
 
     // Every operator is below 0, the precedence of `a.b`, `a[b]` and `a.b{value: 1}`, which bind tighter than any of them:
     // `!a.b()` is `!(a.b())`. Raising those instead would settle their conflicts with the names of types.
-    OPTIONS_OF_ANY: -21, // `{` after an expression that is no member, as in `layout at 1 + 2 {`
+    OPTIONS_OF_ANY: -21, // `{` after an expression that nobody calls, as in `layout at 1 + 2 {`
     TERNARY: -20, // [14] Ternary operator
     ASSIGN: -20, // [14] Assignment operators
     LOGICAL_OR: -19, // [13] Logical OR
@@ -58,7 +58,8 @@ module.exports = grammar({
         // `A.B.C memory c;` and `A.B.c = 1;`
         [$._identifier_path],
         // `layout at A.SLOT {` and `a.pay{value: 1}()`
-        [$._primary_expression, $._member_with_options],
+        [$._primary_expression, $._called_with_options],
+        [$._primary_expression, $._called_with_options, $._identifier_path],
         [$._nameless_parameter, $.parameter],
 
         [$._primary_expression, $.type_cast_expression],
@@ -934,7 +935,7 @@ module.exports = grammar({
 
         struct_expression: $ => choice(
             seq(
-                field("type", alias($._member_with_options, $.expression)),
+                field("type", alias($._called_with_options, $.expression)),
                 $._options,
             ),
             prec(PREC.OPTIONS_OF_ANY, seq(
@@ -943,7 +944,13 @@ module.exports = grammar({
             )),
         ),
 
-        _member_with_options: $ => prec.dynamic(1, $.member_expression),
+        // `a.pay{value: 1}()`, `new A{value: 1}()`, `pay{gas: 1}()`, `all[0]{gas: 1}()`
+        _called_with_options: $ => prec.dynamic(1, choice(
+            $.member_expression,
+            $.new_expression,
+            $.identifier,
+            $.array_access,
+        )),
 
         _options: $ => seq(
             "{",

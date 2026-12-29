@@ -105,6 +105,49 @@ contract Yard {
                               (number_literal))))))))))))))))
 
 ==================
+Options of a new contract on the right of an assignment
+==================
+
+contract Yard {
+    function f() public {
+        x = new A{value: 1}(b);
+    }
+}
+
+---
+
+(source_file
+  (contract_declaration
+    name: (identifier)
+    body: (contract_body
+      (function_definition
+        name: (identifier)
+        (visibility)
+        body: (function_body
+          (statement
+            (expression_statement
+              (expression
+                (assignment_expression
+                  left: (expression
+                    (identifier))
+                  right: (expression
+                    (call_expression
+                      function: (expression
+                        (struct_expression
+                          type: (expression
+                            (new_expression
+                              name: (type_name
+                                (user_defined_type
+                                  (identifier)))))
+                          (struct_field_assignment
+                            name: (identifier)
+                            value: (expression
+                              (number_literal)))))
+                      (call_argument
+                        (expression
+                          (identifier))))))))))))))
+
+==================
 A layout at a member
 ==================
 
