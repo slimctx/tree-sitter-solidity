@@ -1,0 +1,171 @@
+==================
+A call of a member under a unary operator
+==================
+
+contract Yard {
+    function f() public {
+        !a.b();
+    }
+}
+
+---
+
+(source_file
+  (contract_declaration
+    name: (identifier)
+    body: (contract_body
+      (function_definition
+        name: (identifier)
+        (visibility)
+        body: (function_body
+          (statement
+            (expression_statement
+              (expression
+                (unary_expression
+                  argument: (expression
+                    (call_expression
+                      function: (expression
+                        (member_expression
+                          object: (identifier)
+                          property: (identifier))))))))))))))
+
+==================
+A subscript and a member on the right of a binary operator
+==================
+
+contract Yard {
+    function f() public {
+        x + b[0].c;
+    }
+}
+
+---
+
+(source_file
+  (contract_declaration
+    name: (identifier)
+    body: (contract_body
+      (function_definition
+        name: (identifier)
+        (visibility)
+        body: (function_body
+          (statement
+            (expression_statement
+              (expression
+                (binary_expression
+                  left: (expression
+                    (identifier))
+                  right: (expression
+                    (member_expression
+                      object: (expression
+                        (array_access
+                          base: (expression
+                            (identifier))
+                          index: (expression
+                            (number_literal))))
+                      property: (identifier))))))))))))
+
+==================
+Options of a call on the right of a binary operator
+==================
+
+contract Yard {
+    function f() public {
+        x + a.pay{value: 1}();
+    }
+}
+
+---
+
+(source_file
+  (contract_declaration
+    name: (identifier)
+    body: (contract_body
+      (function_definition
+        name: (identifier)
+        (visibility)
+        body: (function_body
+          (statement
+            (expression_statement
+              (expression
+                (binary_expression
+                  left: (expression
+                    (identifier))
+                  right: (expression
+                    (call_expression
+                      function: (expression
+                        (struct_expression
+                          type: (expression
+                            (member_expression
+                              object: (identifier)
+                              property: (identifier)))
+                          (struct_field_assignment
+                            name: (identifier)
+                            value: (expression
+                              (number_literal))))))))))))))))
+
+==================
+A layout at a member
+==================
+
+contract Yard layout at Slots.YARD {
+    uint a;
+}
+
+---
+
+(source_file
+  (contract_declaration
+    name: (identifier)
+    (layout_specifier
+      (expression
+        (member_expression
+          object: (identifier)
+          property: (identifier))))
+    body: (contract_body
+      (state_variable_declaration
+        type: (type_name
+          (primitive_type))
+        name: (identifier)))))
+
+==================
+A local variable whose type has three names
+==================
+
+contract Yard {
+    function f() public {
+        A.B.C memory c;
+        A.B.C d = e;
+    }
+}
+
+---
+
+(source_file
+  (contract_declaration
+    name: (identifier)
+    body: (contract_body
+      (function_definition
+        name: (identifier)
+        (visibility)
+        body: (function_body
+          (statement
+            (variable_declaration_statement
+              (variable_declaration
+                type: (type_name
+                  (user_defined_type
+                    (identifier)
+                    (identifier)
+                    (identifier)))
+                name: (identifier))))
+          (statement
+            (variable_declaration_statement
+              (variable_declaration
+                type: (type_name
+                  (user_defined_type
+                    (identifier)
+                    (identifier)
+                    (identifier)))
+                name: (identifier))
+              value: (expression
+                (identifier)))))))))

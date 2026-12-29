@@ -9,21 +9,26 @@ const PREC = {
     OBJECT: -1,
     USER_TYPE: 1,
     DECLARATION: 1,
-    TERNARY: 0, // [14] Ternary operator
-    ASSIGN: 0, // [14] Assignment operators
-    LOGICAL_OR: 1, // [13] Logical OR
-    LOGICAL_AND: 2, // [12] Logical AND
-    REL_EQ: 3, // [11] Equality operators
-    REL_INEQ: 4, // [10] Inequality operators
-    BITWISE_OR: 5, // [9] Bitwise OR
-    BITWISE_XOR: 6, // [8] Bitwise XOR
-    BITWISE_AND: 7, // [7] Bitwise AND
-    BITWISE_SHIFT: 8, // [6] Bitwise shift operators
-    PLUS: 9, // [5] Addition and substraction
-    TIMES: 10, // [4] Multiplication, division and modulo
-    EXP: 11, // [3] Exponentiation
-    PREFIX_UNARY: 12, // [2]
-    POSTFIX_UNARY: 13, // [1]
+    YUL_ASSIGN: 0,
+
+    // Every operator is below 0, the precedence of `a.b`, `a[b]` and `a.b{value: 1}`, which bind tighter than any of them:
+    // `!a.b()` is `!(a.b())`. Raising those instead would settle their conflicts with the names of types.
+    OPTIONS_OF_ANY: -21, // `{` after an expression that is no member, as in `layout at 1 + 2 {`
+    TERNARY: -20, // [14] Ternary operator
+    ASSIGN: -20, // [14] Assignment operators
+    LOGICAL_OR: -19, // [13] Logical OR
+    LOGICAL_AND: -18, // [12] Logical AND
+    REL_EQ: -17, // [11] Equality operators
+    REL_INEQ: -16, // [10] Inequality operators
+    BITWISE_OR: -15, // [9] Bitwise OR
+    BITWISE_XOR: -14, // [8] Bitwise XOR
+    BITWISE_AND: -13, // [7] Bitwise AND
+    BITWISE_SHIFT: -12, // [6] Bitwise shift operators
+    PLUS: -11, // [5] Addition and substraction
+    TIMES: -10, // [4] Multiplication, division and modulo
+    EXP: -9, // [3] Exponentiation
+    PREFIX_UNARY: -8, // [2]
+    POSTFIX_UNARY: -7, // [1]
     CALL: 13, // ??
     REVERT: 13, // ??
 }
@@ -50,7 +55,10 @@ module.exports = grammar({
         [$._primary_expression, $._identifier_path],
         [$._primary_expression, $.member_expression, $._identifier_path],
         [$.member_expression, $._identifier_path],
-        [$.layout_specifier, $.struct_expression],
+        // `A.B.C memory c;` and `A.B.c = 1;`
+        [$._identifier_path],
+        // `layout at A.SLOT {` and `a.pay{value: 1}()`
+        [$._primary_expression, $._member_with_options],
         [$._nameless_parameter, $.parameter],
 
         [$._primary_expression, $.type_cast_expression],
@@ -433,7 +441,7 @@ module.exports = grammar({
                 optional(seq(':=', field("right", $.yul_function_call)))),
         )),
         _yul_assignment_operator: $ => choice(":=", seq(":", "=")),
-        yul_assignment: $ => prec.left(PREC.ASSIGN, choice(
+        yul_assignment: $ => prec.left(PREC.YUL_ASSIGN, choice(
             seq($.yul_path, $._yul_assignment_operator, $._yul_expression),
             seq(commaSep1($.yul_path), optional(seq($._yul_assignment_operator, $.yul_function_call))),
         )),
@@ -822,7 +830,7 @@ module.exports = grammar({
         // TODO: back this up with official documentation
         type_cast_expression: $ => prec.left(seq($.primitive_type,  $._call_arguments)),
 
-        ternary_expression: $ => prec.left(seq($.expression, "?", $.expression, ':', $.expression)),
+        ternary_expression: $ => prec.left(PREC.TERNARY, seq($.expression, "?", $.expression, ':', $.expression)),
 
         // TODO: make sure call arguments are part of solidity
         new_expression: $ => prec.left(seq('new', field("name", $.type_name), optional($._call_arguments))),
@@ -924,8 +932,20 @@ module.exports = grammar({
             ']'
         ),
 
-        struct_expression: $ => seq(
-            field("type", $.expression),
+        struct_expression: $ => choice(
+            seq(
+                field("type", alias($._member_with_options, $.expression)),
+                $._options,
+            ),
+            prec(PREC.OPTIONS_OF_ANY, seq(
+                field("type", $.expression),
+                $._options,
+            )),
+        ),
+
+        _member_with_options: $ => prec.dynamic(1, $.member_expression),
+
+        _options: $ => seq(
             "{",
             commaSep($.struct_field_assignment),
             "}"
@@ -1006,7 +1026,7 @@ module.exports = grammar({
 
         user_defined_type: $ => $._identifier_path,
 
-        _identifier_path: $ => prec.left(dotSep1( $.identifier)),
+        _identifier_path: $ => dotSep1($.identifier),
 
         _mapping: $ => seq(
             'mapping', '(',
